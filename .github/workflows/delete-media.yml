@@ -1,69 +1,61 @@
 
-name: Delete Media Automatically
+name: Delete Selected 18 Photos
 
 on:
-  issues:
-    types: [opened]
+  workflow_dispatch:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
-  delete-media:
-    if: github.event.issue.user.login == 'ulfatullah1688-wq'
+  delete-selected-photos:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Delete media and update media.json
-        env:
-          ISSUE_TITLE: ${{ github.event.issue.title }}
+      - name: Delete selected photos and update media.json
         run: |
           node <<'NODE'
           const fs = require('fs');
 
-          const title = process.env.ISSUE_TITLE || '';
-          const prefix = 'DELETE: ';
-          if (!title.startsWith(prefix)) {
-            console.log('Invalid delete request');
-            process.exit(1);
+          const files = [
+            'wmremove-transformed.png',
+            'wmremove-transformed (1).png',
+            'dcsprc965drmw0cw5vpt4kzhc8.png',
+            'aiease_1770315317547.jpg',
+            'aiease_1770315120694.jpg',
+            '1771430041407.png',
+            '1771428391178.jpg',
+            '1770324620491.png',
+            '1770324584870.png',
+            '1770324549929.png',
+            '1770317374162.png',
+            '1770316806780.png',
+            '1770316440885.png',
+            '1770313328234.png',
+            '1770312453411.jpg',
+            '1770312437069.jpg',
+            '1770303411161.jpg',
+            '1770301570641.png'
+          ];
+
+          for (const file of files) {
+            if (fs.existsSync(file)) {
+              fs.unlinkSync(file);
+              console.log('Deleted:', file);
+            } else {
+              console.log('Not found:', file);
+            }
           }
 
-          const filename = title.slice(prefix.length).trim();
+          const path = 'media.json';
+          const list = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const updated = list.filter(name => !files.includes(name));
 
-          if (
-            !filename ||
-            filename !== require('path').basename(filename) ||
-            !/\.(jpg|jpeg|png|webp|gif|mp4|webm|mov)$/i.test(filename)
-          ) {
-            console.log('Invalid media filename');
-            process.exit(1);
-          }
-
-          const listPath = 'media.json';
-          if (!fs.existsSync(listPath)) {
-            throw new Error('media.json not found');
-          }
-
-          const list = JSON.parse(fs.readFileSync(listPath, 'utf8'));
-          if (!Array.isArray(list)) {
-            throw new Error('media.json must contain an array');
-          }
-
-          const updated = list.filter(item => item !== filename);
-          const mediaExists = fs.existsSync(filename);
-
-          if (!mediaExists && updated.length === list.length) {
-            throw new Error('Media file not found in repository or list');
-          }
-
-          if (mediaExists) fs.unlinkSync(filename);
-          fs.writeFileSync(listPath, JSON.stringify(updated, null, 2) + '\n');
-
-          console.log('Deleted:', filename);
+          fs.writeFileSync(path, JSON.stringify(updated, null, 2) + '\n');
+          console.log('media.json updated');
           NODE
 
       - name: Commit changes
@@ -71,12 +63,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Delete media and update media list"
+          git diff --cached --quiet || git commit -m "Delete selected 18 gallery photos"
           git push
-
-      - name: Close request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: gh issue close "$ISSUE_NUMBER" --comment "Media deleted and media.json updated."
-        
